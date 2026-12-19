@@ -1,0 +1,27 @@
+name: Update formula
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: regenerate from latest release
+        run: |
+          tag=$(curl -sL https://api.github.com/repos/kenote/opsbox/releases/latest | python3 -c 'import json,sys;print(json.load(sys.stdin)["tag_name"])')
+          echo "latest release: $tag"
+          curl -sL "https://github.com/kenote/opsbox/releases/download/${tag}/checksums.txt" -o checksums.txt
+          python3 scripts/gen_formula.py "$tag" checksums.txt Formula/opsbox.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/opsbox.rb
+          if git diff --cached --quiet; then echo "formula already up to date"; exit 0; fi
+          git commit -m "opsbox ${tag#v}"
+          git push
